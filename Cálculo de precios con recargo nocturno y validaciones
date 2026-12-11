@@ -1,0 +1,85 @@
+
+const HORA_APERTURA = 8;
+const HORA_CIERRE = 22;
+const INICIO_NOCTURNO = 18;
+const RECARGO_NOCTURNO = 0.3;
+
+const canchas = [
+  { nombre: "Cancha 1", tipo: "fútbol", precioPorHora: 90 },
+  { nombre: "Cancha 2", tipo: "vóley", precioPorHora: 60 },
+  { nombre: "Cancha 3", tipo: "básquet", precioPorHora: 70 }
+];
+
+const pedidos = [
+  { cliente: "Ana Quispe", cancha: "Cancha 1", horaInicio: 8, horas: 2 },
+  { cliente: "Jorge Núñez", cancha: "Cancha 2", horaInicio: 7, horas: 2 },
+  { cliente: "Luis Medina", cancha: "Cancha 1", horaInicio: 9, horas: 1 },
+  { cliente: "Sofía Lara", cancha: "Cancha 2", horaInicio: 10, horas: 2 },
+  { cliente: "Keiko Tanaka", cancha: "Cancha 1", horaInicio: 10, horas: 1 },
+  { cliente: "Mario Flores", cancha: "Cancha 4", horaInicio: 10, horas: 1 },
+  { cliente: "Diego Paredes", cancha: "Cancha 2", horaInicio: 12, horas: 0 },
+  { cliente: "Elena Castro", cancha: "Cancha 3", horaInicio: 16, horas: 2 },
+  { cliente: "Carla Rojas", cancha: "Cancha 1", horaInicio: 17, horas: 2 },
+  { cliente: "Rosa Benites", cancha: "Cancha 2", horaInicio: 18, horas: 3 },
+  { cliente: "Nadia Soto", cancha: "Cancha 3", horaInicio: 18, horas: 1 },
+  { cliente: "Pedro Salas", cancha: "Cancha 1", horaInicio: 19, horas: 2 },
+  { cliente: "Hugo Vargas", cancha: "Cancha 2", horaInicio: 20, horas: 1 },
+  { cliente: "Marta Ríos", cancha: "Cancha 1", horaInicio: 21, horas: 2 }
+];
+
+function buscarCancha(nombre) {
+  for (const cancha of canchas) {
+    if (cancha.nombre === nombre) return cancha;
+  }
+  return null;
+}
+
+function hora(valor) {
+  return `${valor}:00`;
+}
+
+function horario(inicio, horas) {
+  return `${hora(inicio)} a ${hora(inicio + horas)}`;
+}
+
+function soles(monto) {
+  return `S/ ${monto.toFixed(2)}`;
+}
+
+function calcularPrecio(cancha, horaInicio, horas) {
+  let total = 0;
+  for (let h = horaInicio; h < horaInicio + horas; h++) {
+    if (h >= INICIO_NOCTURNO) {
+      total += cancha.precioPorHora * (1 + RECARGO_NOCTURNO);
+    } else {
+      total += cancha.precioPorHora;
+    }
+  }
+  return total;
+}
+
+function motivoDeRechazo(reserva) {
+  const cancha = buscarCancha(reserva.cancha);
+  const fin = reserva.horaInicio + reserva.horas;
+
+  if (!cancha) return `la cancha "${reserva.cancha}" no existe`;
+  if (reserva.horas <= 0) return "las horas deben ser mayores que cero";
+  if (reserva.horaInicio < HORA_APERTURA) return `no puede empezar antes de las ${hora(HORA_APERTURA)}`;
+  if (fin > HORA_CIERRE) return `termina ${hora(fin)} y el complejo cierra a las ${hora(HORA_CIERRE)}`;
+  return "";
+}
+
+function validarReserva(reserva) {
+  return motivoDeRechazo(reserva) === "";
+}
+
+
+for (const pedido of pedidos) {
+  if (validarReserva(pedido)) {
+    const cancha = buscarCancha(pedido.cancha);
+    const precio = calcularPrecio(cancha, pedido.horaInicio, pedido.horas);
+    console.log(`OK      ${pedido.cliente.padEnd(16)}${horario(pedido.horaInicio, pedido.horas).padEnd(16)}${soles(precio)}`);
+  } else {
+    console.log(`RECHAZO ${pedido.cliente.padEnd(16)}${motivoDeRechazo(pedido)}`);
+  }
+}
