@@ -74,7 +74,7 @@ function validarReserva(reserva) {
   return motivoDeRechazo(reserva) === "";
 }
 
-// Si una termina justo cuando la otra empieza no se considera cruce
+
 function hayCruce(reservaA, reservaB) {
   if (reservaA.cancha !== reservaB.cancha) return false;
   const finA = reservaA.horaInicio + reservaA.horas;
@@ -82,7 +82,7 @@ function hayCruce(reservaA, reservaB) {
   return reservaA.horaInicio < finB && reservaB.horaInicio < finA;
 }
 
-// Se atiende por orden de llegada: el primero se queda con el horario
+
 function procesarReservas() {
   const confirmadas = [];
   const rechazadas = [];
@@ -112,7 +112,39 @@ function procesarReservas() {
   return { confirmadas, rechazadas };
 }
 
-// Opción 1 (1.js): Ver horario, canchas y pedidos
+function ingresoDe(cancha, confirmadas) {
+  let total = 0;
+  for (const item of confirmadas) {
+    if (item.reserva.cancha === cancha.nombre) total += item.precio;
+  }
+  return total;
+}
+
+function pedidosDe(cancha) {
+  let cantidad = 0;
+  for (const pedido of pedidos) {
+    if (pedido.cancha === cancha.nombre) cantidad++;
+  }
+  return cantidad;
+}
+
+function horasLibresDe(cancha, confirmadas) {
+  const libres = [];
+  for (let h = HORA_APERTURA; h < HORA_CIERRE; h++) {
+    let ocupada = false;
+    for (const item of confirmadas) {
+      const reserva = item.reserva;
+      if (reserva.cancha === cancha.nombre && h >= reserva.horaInicio && h < reserva.horaInicio + reserva.horas) {
+        ocupada = true;
+        break;
+      }
+    }
+    if (!ocupada) libres.push(hora(h));
+  }
+  return libres;
+}
+
+// Opción 1 : Ver horario, canchas y pedidos
 function verCatalogoYPedidos() {
   console.log(`\nAtención de ${HORA_APERTURA}:00 a ${HORA_CIERRE}:00 (Recargo nocturno desde ${hora(INICIO_NOCTURNO)}: +${RECARGO_NOCTURNO * 100}%)`);
 
@@ -127,7 +159,7 @@ function verCatalogoYPedidos() {
   }
 }
 
-// Opción 2 (2.js): Validar reservas individuales y calcular precios sin cruces
+// Opción 2 : Validar reservas individuales y calcular precios sin cruces
 function evaluarReservasSinCruces() {
   console.log("\nEVALUACIÓN INDIVIDUAL DE PEDIDOS (SIN VALIDAR CRUCES)");
   for (const pedido of pedidos) {
@@ -141,7 +173,7 @@ function evaluarReservasSinCruces() {
   }
 }
 
-// Opción 3 (3.js): Procesar reservas por orden de llegada detectando cruces
+// Opción 3 : Procesar reservas por orden de llegada detectando cruces
 function procesarReservasConCruces() {
   const { confirmadas, rechazadas } = procesarReservas();
 
@@ -151,7 +183,7 @@ function procesarReservasConCruces() {
   }
 }
 
-// Opción 4 (4.js): Mostrar reporte completo del día
+// Opción 4 : Mostrar reporte completo del día
 function mostrarReporte() {
   const { confirmadas, rechazadas } = procesarReservas();
 
@@ -177,6 +209,32 @@ function mostrarReporte() {
   }
 }
 
+// Opción 5 : Mostrar resumen del día (ingresos, cancha más solicitada y horas libres)
+function mostrarResumen() {
+  const { confirmadas } = procesarReservas();
+
+  let ingresoTotal = 0;
+  for (const item of confirmadas) ingresoTotal += item.precio;
+
+  let masSolicitada = canchas[0];
+  for (const cancha of canchas) {
+    if (pedidosDe(cancha) > pedidosDe(masSolicitada)) masSolicitada = cancha;
+  }
+
+  console.log("\nRESUMEN DEL DÍA");
+  console.log(`  ${"Ingreso total".padEnd(23)}${soles(ingresoTotal)}`);
+  for (const cancha of canchas) {
+    console.log(`  ${cancha.nombre.padEnd(23)}${soles(ingresoDe(cancha, confirmadas))}`);
+  }
+  console.log(`  ${"Más solicitada".padEnd(23)}${masSolicitada.nombre} (${pedidosDe(masSolicitada)} pedidos)`);
+
+  console.log("\n  Horas libres");
+  for (const cancha of canchas) {
+    const libres = horasLibresDe(cancha, confirmadas);
+    console.log(`  ${`${cancha.nombre} (${libres.length}h)`.padEnd(18)}${libres.join(", ")}`);
+  }
+}
+
 const rl = readline.createInterface({
   input: process.stdin,
   output: process.stdout
@@ -184,10 +242,11 @@ const rl = readline.createInterface({
 
 function mostrarMenu() {
   console.log("\n=== MENÚ PRINCIPAL ===");
-  console.log("1. Ver horario, canchas y pedidos (1.js)");
-  console.log("2. Validar reservas y calcular precios sin cruces (2.js)");
-  console.log("3. Procesar reservas por orden de llegada con cruces (3.js)");
-  console.log("4. Mostrar reporte completo del día (4.js)");
+  console.log("1. Ver horario, canchas y pedidos ");
+  console.log("2. Validar reservas y calcular precios sin cruces ");
+  console.log("3. Procesar reservas por orden de llegada con cruces ");
+  console.log("4. Mostrar reporte completo del día ");
+  console.log("5. Mostrar resumen del día: ingresos, demanda y horas libres ");
   console.log("0. Salir");
 
   rl.question("\nElige una opción: ", (opcion) => {
@@ -203,6 +262,9 @@ function mostrarMenu() {
         break;
       case "4":
         mostrarReporte();
+        break;
+      case "5":
+        mostrarResumen();
         break;
       case "0":
         console.log("¡Hasta luego!");
