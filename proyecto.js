@@ -74,6 +74,7 @@ function validarReserva(reserva) {
   return motivoDeRechazo(reserva) === "";
 }
 
+// Si una termina justo cuando la otra empieza no se considera cruce
 function hayCruce(reservaA, reservaB) {
   if (reservaA.cancha !== reservaB.cancha) return false;
   const finA = reservaA.horaInicio + reservaA.horas;
@@ -81,37 +82,8 @@ function hayCruce(reservaA, reservaB) {
   return reservaA.horaInicio < finB && reservaB.horaInicio < finA;
 }
 
-// Opción 1 (basado en 1.js): Ver información de canchas y pedidos
-function verCatalogoYPedidos() {
-  console.log(`\nAtención de ${HORA_APERTURA}:00 a ${HORA_CIERRE}:00 (Recargo nocturno desde ${hora(INICIO_NOCTURNO)}: +${RECARGO_NOCTURNO * 100}%)`);
-
-  console.log("\nCANCHAS");
-  for (const cancha of canchas) {
-    console.log(`  ${cancha.nombre} - ${cancha.tipo} - S/ ${cancha.precioPorHora} por hora`);
-  }
-
-  console.log("\nPEDIDOS");
-  for (const pedido of pedidos) {
-    console.log(`  ${pedido.cliente} - ${pedido.cancha} - ${pedido.horaInicio}:00 - ${pedido.horas}h`);
-  }
-}
-
-// Opción 2 (basado en 2.js): Validar reservas individuales y calcular precios
-function evaluarReservasSinCruces() {
-  console.log("\nEVALUACIÓN INDIVIDUAL DE PEDIDOS (SIN VALIDAR CRUCES)");
-  for (const pedido of pedidos) {
-    if (validarReserva(pedido)) {
-      const cancha = buscarCancha(pedido.cancha);
-      const precio = calcularPrecio(cancha, pedido.horaInicio, pedido.horas);
-      console.log(`OK      ${pedido.cliente.padEnd(16)}${horario(pedido.horaInicio, pedido.horas).padEnd(16)}${soles(precio)}`);
-    } else {
-      console.log(`RECHAZO ${pedido.cliente.padEnd(16)}${motivoDeRechazo(pedido)}`);
-    }
-  }
-}
-
-// Opción 3 (basado en 3.js): Procesar reservas por orden de llegada detectando cruces
-function procesarReservasConCruces() {
+// Se atiende por orden de llegada: el primero se queda con el horario
+function procesarReservas() {
   const confirmadas = [];
   const rechazadas = [];
 
@@ -137,16 +109,71 @@ function procesarReservasConCruces() {
     }
   }
 
-  console.log(`\nConfirmadas: ${confirmadas.length} / Rechazadas: ${rechazadas.length}`);
+  return { confirmadas, rechazadas };
+}
 
-  console.log("\nCONFIRMADAS:");
-  for (const item of confirmadas) {
-    console.log(`  ${item.reserva.cliente.padEnd(16)}${item.reserva.cancha.padEnd(10)}${horario(item.reserva.horaInicio, item.reserva.horas).padEnd(16)}${soles(item.precio)}`);
+// Opción 1 (1.js): Ver horario, canchas y pedidos
+function verCatalogoYPedidos() {
+  console.log(`\nAtención de ${HORA_APERTURA}:00 a ${HORA_CIERRE}:00 (Recargo nocturno desde ${hora(INICIO_NOCTURNO)}: +${RECARGO_NOCTURNO * 100}%)`);
+
+  console.log("\nCANCHAS");
+  for (const cancha of canchas) {
+    console.log(`  ${cancha.nombre} - ${cancha.tipo} - S/ ${cancha.precioPorHora} por hora`);
   }
 
-  console.log("\nRECHAZADAS:");
+  console.log("\nPEDIDOS");
+  for (const pedido of pedidos) {
+    console.log(`  ${pedido.cliente} - ${pedido.cancha} - ${pedido.horaInicio}:00 - ${pedido.horas}h`);
+  }
+}
+
+// Opción 2 (2.js): Validar reservas individuales y calcular precios sin cruces
+function evaluarReservasSinCruces() {
+  console.log("\nEVALUACIÓN INDIVIDUAL DE PEDIDOS (SIN VALIDAR CRUCES)");
+  for (const pedido of pedidos) {
+    if (validarReserva(pedido)) {
+      const cancha = buscarCancha(pedido.cancha);
+      const precio = calcularPrecio(cancha, pedido.horaInicio, pedido.horas);
+      console.log(`OK      ${pedido.cliente.padEnd(16)}${horario(pedido.horaInicio, pedido.horas).padEnd(16)}${soles(precio)}`);
+    } else {
+      console.log(`RECHAZO ${pedido.cliente.padEnd(16)}${motivoDeRechazo(pedido)}`);
+    }
+  }
+}
+
+// Opción 3 (3.js): Procesar reservas por orden de llegada detectando cruces
+function procesarReservasConCruces() {
+  const { confirmadas, rechazadas } = procesarReservas();
+
+  console.log(`\nConfirmadas: ${confirmadas.length} / Rechazadas: ${rechazadas.length}\n`);
   for (const item of rechazadas) {
-    console.log(`  ${item.reserva.cliente.padEnd(16)}${motivoDeRechazo(item.reserva) ? item.motivo : item.motivo}`);
+    console.log(`  ${item.reserva.cliente.padEnd(16)}${item.motivo}`);
+  }
+}
+
+// Opción 4 (4.js): Mostrar reporte completo del día
+function mostrarReporte() {
+  const { confirmadas, rechazadas } = procesarReservas();
+
+  console.log("\nCOMPLEJO DEPORTIVO · RESERVAS DEL DÍA");
+  console.log(`Atención de ${hora(HORA_APERTURA)} a ${hora(HORA_CIERRE)} · recargo nocturno del 30 % desde las ${hora(INICIO_NOCTURNO)}`);
+
+  console.log("\nCANCHAS");
+  for (const cancha of canchas) {
+    console.log(`  ${cancha.nombre.padEnd(11)}${cancha.tipo.padEnd(10)}${soles(cancha.precioPorHora)} por hora`);
+  }
+
+  console.log(`\nCONFIRMADAS (${confirmadas.length})`);
+  for (let i = 0; i < confirmadas.length; i++) {
+    const reserva = confirmadas[i].reserva;
+    console.log(`  ${`${i + 1}.`.padEnd(4)}${reserva.cliente.padEnd(16)}${reserva.cancha.padEnd(11)}${horario(reserva.horaInicio, reserva.horas).padEnd(16)}${soles(confirmadas[i].precio)}`);
+  }
+
+  console.log(`\nRECHAZADAS (${rechazadas.length})`);
+  for (let i = 0; i < rechazadas.length; i++) {
+    const reserva = rechazadas[i].reserva;
+    console.log(`  ${`${i + 1}.`.padEnd(4)}${reserva.cliente.padEnd(16)}${reserva.cancha.padEnd(11)}${horario(reserva.horaInicio, reserva.horas)}`);
+    console.log(`      ${rechazadas[i].motivo}`);
   }
 }
 
@@ -160,6 +187,7 @@ function mostrarMenu() {
   console.log("1. Ver horario, canchas y pedidos (1.js)");
   console.log("2. Validar reservas y calcular precios sin cruces (2.js)");
   console.log("3. Procesar reservas por orden de llegada con cruces (3.js)");
+  console.log("4. Mostrar reporte completo del día (4.js)");
   console.log("0. Salir");
 
   rl.question("\nElige una opción: ", (opcion) => {
@@ -173,6 +201,9 @@ function mostrarMenu() {
       case "3":
         procesarReservasConCruces();
         break;
+      case "4":
+        mostrarReporte();
+        break;
       case "0":
         console.log("¡Hasta luego!");
         rl.close();
@@ -185,4 +216,3 @@ function mostrarMenu() {
 }
 
 mostrarMenu();
-
